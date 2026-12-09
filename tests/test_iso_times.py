@@ -14,6 +14,7 @@ def mock_make_request():
 
 
 def test_with_iso_times_vector_and_matrix():
+    """Each vector and matrix sample gets its time in ISO 8601 UTC."""
     result = [
         {"metric": {"job": "a"}, "value": [1796749440, "82.8"]},
         {"metric": {"job": "b"}, "values": [[1796749440.5, "1"], [1796749455, "2"]]},
@@ -31,7 +32,7 @@ def test_with_iso_times_vector_and_matrix():
 
 
 def test_with_iso_times_leaves_other_results_alone():
-    # Scalar and string results are a single [time, value], not a list of series.
+    """Scalar and string results, a single [time, value], are left as they are."""
     assert with_iso_times([1796749440, "1"]) == [1796749440, "1"]
     assert with_iso_times("text") == "text"
 
@@ -39,6 +40,7 @@ def test_with_iso_times_leaves_other_results_alone():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("iso_times", [False, True])
 async def test_execute_query_iso_times(mock_make_request, iso_times):
+    """execute_query adds ISO times only when PROMETHEUS_ISO_TIMES is set."""
     mock_make_request.return_value = {
         "resultType": "vector",
         "result": [{"metric": {"__name__": "up"}, "value": [1796749440, "1"]}],
@@ -54,6 +56,7 @@ async def test_execute_query_iso_times(mock_make_request, iso_times):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("iso_times", [False, True])
 async def test_execute_range_query_iso_times(mock_make_request, iso_times):
+    """execute_range_query adds ISO times only when PROMETHEUS_ISO_TIMES is set."""
     mock_make_request.return_value = {
         "resultType": "matrix",
         "result": [{"metric": {"__name__": "up"}, "values": [[1796749440, "1"]]}],

@@ -50,8 +50,6 @@ spec:
               value: {{ .Values.prometheus.sslVerify | quote }}
             - name: PROMETHEUS_DISABLE_LINKS
               value: {{ .Values.prometheus.disableLinks | quote }}
-            - name: PROMETHEUS_ISO_TIMES
-              value: {{ .Values.prometheus.isoTimes | quote }}
             - name: PROMETHEUS_REQUEST_TIMEOUT
               value: {{ .Values.prometheus.requestTimeout | quote }}
             {{- if .Values.prometheus.customHeaders }}

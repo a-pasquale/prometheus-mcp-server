@@ -183,7 +183,8 @@ config = PrometheusConfig(
 
 def _iso_time(ts: Any) -> str:
     """A Prometheus sample time (Unix seconds) as ISO-8601 UTC, such as 2026-12-08T17:04:00Z."""
-    return datetime.fromtimestamp(float(ts), tz=timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    when = datetime.fromtimestamp(float(ts), tz=timezone.utc)
+    return when.isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def with_iso_times(result: Any) -> Any:
