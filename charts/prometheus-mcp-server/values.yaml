@@ -16,6 +16,8 @@ prometheus:
   sslVerify: "true"
   # Disable Prometheus UI links in responses (saves context tokens)
   disableLinks: "false"
+  # Add an ISO-8601 UTC time after each [unix, value] sample in query results
+  isoTimes: "false"
   # Request timeout in seconds
   requestTimeout: "30"
   # Custom headers as JSON string

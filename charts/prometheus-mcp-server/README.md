@@ -37,6 +37,7 @@ helm install prometheus-mcp-server ./charts/prometheus-mcp-server \
 | `prometheus.url` | Prometheus server URL (**required**) | `http://prometheus:9090` |
 | `prometheus.sslVerify` | Enable SSL verification | `"true"` |
 | `prometheus.disableLinks` | Disable Prometheus UI links in responses (saves context tokens) | `"false"` |
+| `prometheus.isoTimes` | Add an ISO-8601 UTC time after each `[unix, value]` sample in query results | `"false"` |
 | `prometheus.requestTimeout` | Request timeout in seconds | `"30"` |
 | `prometheus.customHeaders` | Custom headers as JSON string | `""` |
 

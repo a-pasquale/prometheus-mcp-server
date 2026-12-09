@@ -142,6 +142,8 @@ class PrometheusConfig:
     url: str
     url_ssl_verify: bool = True
     disable_prometheus_links: bool = False
+    # Add an ISO-8601 UTC time after each [unix, value] sample
+    iso_times: bool = False
     # Optional credentials
     username: Optional[str] = None
     password: Optional[str] = None
@@ -162,6 +164,7 @@ config = PrometheusConfig(
     url=os.environ.get("PROMETHEUS_URL", ""),
     url_ssl_verify=os.environ.get("PROMETHEUS_URL_SSL_VERIFY", "True").lower() in ("true", "1", "yes"),
     disable_prometheus_links=os.environ.get("PROMETHEUS_DISABLE_LINKS", "False").lower() in ("true", "1", "yes"),
+    iso_times=os.environ.get("PROMETHEUS_ISO_TIMES", "False").lower() in ("true", "1", "yes"),
     username=os.environ.get("PROMETHEUS_USERNAME", ""),
     password=os.environ.get("PROMETHEUS_PASSWORD", ""),
     token=os.environ.get("PROMETHEUS_TOKEN", ""),
@@ -177,6 +180,29 @@ config = PrometheusConfig(
     custom_headers=json.loads(os.environ.get("PROMETHEUS_CUSTOM_HEADERS")) if os.environ.get("PROMETHEUS_CUSTOM_HEADERS") else None,
     request_timeout=int(os.environ.get("PROMETHEUS_REQUEST_TIMEOUT", "30")),
 )
+
+def _iso_time(ts: Any) -> str:
+    """A Prometheus sample time (Unix seconds) as ISO-8601 UTC, such as 2026-12-08T17:04:00Z."""
+    return datetime.fromtimestamp(float(ts), tz=timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def with_iso_times(result: Any) -> Any:
+    """Adds an ISO-8601 UTC time after each [unix, value] sample of a vector or matrix result.
+
+    Unix times are easy to misread, for people and language models alike, so with
+    PROMETHEUS_ISO_TIMES each sample becomes [unix, value, iso_time].
+    """
+    if not isinstance(result, list):
+        return result
+    for series in result:
+        if not isinstance(series, dict):
+            continue
+        if isinstance(series.get("value"), list) and len(series["value"]) == 2:
+            series["value"] = [*series["value"], _iso_time(series["value"][0])]
+        if isinstance(series.get("values"), list):
+            series["values"] = [[t, v, _iso_time(t)] for t, v in series["values"]]
+    return result
+
 
 def get_prometheus_auth():
     """Get authentication for Prometheus based on provided credentials."""
@@ -308,7 +334,7 @@ async def execute_query(query: str, time: Optional[str] = None) -> Dict[str, Any
 
     result = {
         "resultType": data["resultType"],
-        "result": data["result"]
+        "result": with_iso_times(data["result"]) if config.iso_times else data["result"]
     }
 
     if not config.disable_prometheus_links:
@@ -413,7 +439,7 @@ async def execute_range_query(query: str, start: str, end: str, step: str, ctx: 
 
     result = {
         "resultType": data["resultType"],
-        "result": data["result"]
+        "result": with_iso_times(data["result"]) if config.iso_times else data["result"]
     }
 
     if not config.disable_prometheus_links:
