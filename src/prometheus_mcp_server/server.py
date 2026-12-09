@@ -181,27 +181,47 @@ config = PrometheusConfig(
     request_timeout=int(os.environ.get("PROMETHEUS_REQUEST_TIMEOUT", "30")),
 )
 
-def _iso_time(ts: Any) -> str:
-    """A Prometheus sample time (Unix seconds) as ISO-8601 UTC, such as 2026-12-08T17:04:00Z."""
-    when = datetime.fromtimestamp(float(ts), tz=timezone.utc)
+def _iso_time(ts: Any) -> Optional[str]:
+    """Format a sample time (Unix seconds) as ISO-8601 UTC, truncated to the second.
+
+    For example 2026-12-08T17:04:00Z. Returns None for a time that can't be shown,
+    such as one past the year 9999, so the option never turns a successful query
+    into an error.
+    """
+    try:
+        when = datetime.fromtimestamp(float(ts), tz=timezone.utc)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
     return when.isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
+def _with_iso_time(sample: Any) -> Any:
+    """Add the ISO-8601 time to a [unix, value] sample that doesn't have one yet."""
+    if isinstance(sample, list) and len(sample) == 2:
+        iso = _iso_time(sample[0])
+        if iso is not None:
+            return [*sample, iso]
+    return sample
+
+
 def with_iso_times(result: Any) -> Any:
-    """Adds an ISO-8601 UTC time after each [unix, value] sample of a vector or matrix result.
+    """Add an ISO-8601 UTC time after each sample of a vector or matrix result.
 
     Unix times are easy to misread, for people and language models alike, so with
-    PROMETHEUS_ISO_TIMES each sample becomes [unix, value, iso_time].
+    PROMETHEUS_ISO_TIMES each float or native histogram sample becomes
+    [unix, value, iso_time]. Scalar and string results are left as they are.
     """
     if not isinstance(result, list):
         return result
     for series in result:
         if not isinstance(series, dict):
             continue
-        if isinstance(series.get("value"), list) and len(series["value"]) == 2:
-            series["value"] = [*series["value"], _iso_time(series["value"][0])]
-        if isinstance(series.get("values"), list):
-            series["values"] = [[t, v, _iso_time(t)] for t, v in series["values"]]
+        for key in ("value", "histogram"):
+            if key in series:
+                series[key] = _with_iso_time(series[key])
+        for key in ("values", "histograms"):
+            if isinstance(series.get(key), list):
+                series[key] = [_with_iso_time(sample) for sample in series[key]]
     return result
 
 

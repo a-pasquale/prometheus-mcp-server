@@ -14,27 +14,67 @@ def mock_make_request():
 
 
 def test_with_iso_times_vector_and_matrix():
-    """Each vector and matrix sample gets its time in ISO 8601 UTC."""
+    """Each vector and matrix sample gets its time in ISO 8601 UTC, truncated to the second."""
     result = [
         {"metric": {"job": "a"}, "value": [1796749440, "82.8"]},
-        {"metric": {"job": "b"}, "values": [[1796749440.5, "1"], [1796749455, "2"]]},
+        {"metric": {"job": "b"}, "values": [[1796749440.7, "1"], [1796749455, "2"]]},
     ]
     assert with_iso_times(result) == [
         {"metric": {"job": "a"}, "value": [1796749440, "82.8", "2026-12-08T17:04:00Z"]},
         {
             "metric": {"job": "b"},
             "values": [
-                [1796749440.5, "1", "2026-12-08T17:04:00Z"],
+                [1796749440.7, "1", "2026-12-08T17:04:00Z"],
                 [1796749455, "2", "2026-12-08T17:04:15Z"],
             ],
         },
     ]
 
 
-def test_with_iso_times_leaves_other_results_alone():
-    """Scalar and string results, a single [time, value], are left as they are."""
+def test_with_iso_times_native_histograms():
+    """Native histogram samples get the time too, alongside float samples in the same series."""
+    buckets = {"count": "3", "sum": "1.5", "buckets": []}
+    result = [
+        {"metric": {"job": "a"}, "histogram": [1796749440, buckets]},
+        {
+            "metric": {"job": "b"},
+            "values": [[1796749440, "1"]],
+            "histograms": [[1796749455, buckets]],
+        },
+    ]
+    assert with_iso_times(result) == [
+        {"metric": {"job": "a"}, "histogram": [1796749440, buckets, "2026-12-08T17:04:00Z"]},
+        {
+            "metric": {"job": "b"},
+            "values": [[1796749440, "1", "2026-12-08T17:04:00Z"]],
+            "histograms": [[1796749455, buckets, "2026-12-08T17:04:15Z"]],
+        },
+    ]
+
+
+def test_with_iso_times_leaves_scalar_results_alone():
+    """A scalar or string result is a single [time, value], not a list of series."""
     assert with_iso_times([1796749440, "1"]) == [1796749440, "1"]
-    assert with_iso_times("text") == "text"
+    assert with_iso_times(None) is None
+
+
+def test_with_iso_times_adds_the_time_once():
+    """A sample that already has its time is left as it is."""
+    result = [
+        {"metric": {}, "value": [1796749440, "1"]},
+        {"metric": {}, "values": [[1796749440, "1"]]},
+    ]
+    once = with_iso_times(result)
+    assert with_iso_times(once) == [
+        {"metric": {}, "value": [1796749440, "1", "2026-12-08T17:04:00Z"]},
+        {"metric": {}, "values": [[1796749440, "1", "2026-12-08T17:04:00Z"]]},
+    ]
+
+
+def test_with_iso_times_skips_times_it_cannot_show():
+    """A time past the year 9999 is left without an ISO time rather than failing the query."""
+    result = [{"metric": {}, "value": [253402300800, "1"]}]
+    assert with_iso_times(result) == [{"metric": {}, "value": [253402300800, "1"]}]
 
 
 @pytest.mark.asyncio

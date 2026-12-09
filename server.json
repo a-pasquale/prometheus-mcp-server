@@ -40,7 +40,7 @@
         },
         {
           "name": "PROMETHEUS_ISO_TIMES",
-          "description": "Set to True to add an ISO-8601 UTC time after each [unix, value] sample in query results",
+          "description": "Set to True to add an ISO-8601 UTC time after each sample of vector and matrix query results",
           "isRequired": false,
           "format": "boolean",
           "isSecret": false
